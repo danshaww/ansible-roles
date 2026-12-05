@@ -1,0 +1,48 @@
+# Windows hosts run NSClient++ as their NRPE agent. win_package reads the
+# product code from the MSI, so this is idempotent and a version bump in
+# nagios_agent_windows_version upgrades in place.
+- name: Nagios Agent | Windows | Download NSClient++ installer
+  ansible.windows.win_get_url:
+    url: "{{ nagios_agent_windows_install_media }}"
+    dest: "{{ nagios_agent_windows_installer_path }}"
+
+- name: Nagios Agent | Windows | Install NSClient++
+  ansible.windows.win_package:
+    path: "{{ nagios_agent_windows_installer_path }}"
+    state: present
+  notify: Restart NSClient++
+
+# Uses win_powershell rather than community.windows.win_firewall_rule so the
+# role only needs the ansible.windows collection.
+- name: Nagios Agent | Windows | Allow NRPE through the firewall
+  ansible.windows.win_powershell:
+    parameters:
+      Port: "{{ nagios_firewall_port }}"
+      RemoteAddress: "{{ nagios_agent_allowed_hosts }}"
+    script: |
+      param([string]$Port, [string[]]$RemoteAddress)
+      $ErrorActionPreference = 'Stop'
+      $name = 'Nagios NRPE (NSClient++)'
+      $rule = Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
+      if ($rule) {
+          $portFilter = $rule | Get-NetFirewallPortFilter
+          $addrFilter = $rule | Get-NetFirewallAddressFilter
+          $current = @($addrFilter.RemoteAddress | Sort-Object)
+          $wanted = @($RemoteAddress | Sort-Object)
+          if ($rule.Enabled -eq 'True' -and $rule.Action -eq 'Allow' -and $rule.Direction -eq 'Inbound' -and
+              $rule.Profile -eq 'Any' -and $portFilter.Protocol -eq 'TCP' -and $portFilter.LocalPort -eq $Port -and
+              -not (Compare-Object $current $wanted)) {
+              $Ansible.Changed = $false
+              return
+          }
+          Remove-NetFirewallRule -Name $name
+      }
+      New-NetFirewallRule -Name $name -DisplayName $name -Direction Inbound -Action Allow `
+          -Protocol TCP -LocalPort $Port -RemoteAddress $RemoteAddress -Profile Any -Enabled True | Out-Null
+      $Ansible.Changed = $true
+
+- name: Nagios Agent | Windows | Configure Service
+  ansible.windows.win_service:
+    name: nscp
+    start_mode: auto
+    state: started

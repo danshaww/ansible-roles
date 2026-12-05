@@ -1,0 +1,4 @@
+activehosts: null
+check_host_condition: true
+
+check_host_failed_when: false
