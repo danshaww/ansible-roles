@@ -1,0 +1,5 @@
+# Zones that get a zone file rendered
+bind_dns_master_zones: "{{ bind_dns_all_zones.values() | selectattr('type', 'in', ['master', 'primary']) | list }}"
+
+# Zone serial used when a zone's content changes (YYMMDDHHMM)
+bind_dns_new_serial: "{{ '%y%m%d%H%M' | strftime | int }}"

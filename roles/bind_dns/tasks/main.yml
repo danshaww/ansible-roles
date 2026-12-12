@@ -1,0 +1,23 @@
+- block:
+
+  - name: Bind DNS | Include Installation Tasks
+    ansible.builtin.include_tasks: installation.yml
+    when:
+      - bind_dns_install
+
+  - name: Bind DNS | Include Load Config Tasks
+    ansible.builtin.include_tasks: load_config.yml
+    when:
+      - bind_dns_configure
+
+  - name: Bind DNS | Include Global Config Tasks
+    ansible.builtin.include_tasks: config_global.yml
+    when:
+      - bind_dns_configure
+
+  - name: Bind DNS | Include Zone Config Tasks
+    ansible.builtin.include_tasks: config_zones.yml
+    when:
+      - bind_dns_configure
+
+  become: true

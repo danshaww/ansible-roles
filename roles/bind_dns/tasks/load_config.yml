@@ -1,0 +1,17 @@
+# Zone definitions come from bind_dns_zones and any number of variables
+# (typically one group_vars file per zone) named bind_dns_zones_*, each a dict
+# keyed by zone name. Later sources (sorted by variable name) override earlier ones.
+- name: Bind DNS | Load Config | Initialise Zones
+  ansible.builtin.set_fact:
+    bind_dns_all_zones: {}
+
+- name: Bind DNS | Load Config | Load Zone Definitions
+  ansible.builtin.set_fact:
+    bind_dns_all_zones: >-
+      {{ bind_dns_all_zones | combine({item.key: {'type': 'master'} | combine(item.value, {'name': item.key})}) }}
+  loop: >-
+    {{ ([bind_dns_zones | default({}, true)]
+        + query('ansible.builtin.vars', *(query('ansible.builtin.varnames', '^bind_dns_zones_.+') | sort)))
+       | map('dict2items') | flatten }}
+  loop_control:
+    label: "{{ item.key }}"

@@ -1,0 +1,31 @@
+- name: User Management | Samba | Check existing users
+  command: pdbedit -L
+  register: samba_users
+  changed_when: false
+
+- name: User Management | Samba | Create users
+  vars:
+    samba_existing_users: "{{ samba_users.stdout_lines | map('split', ':') | map('first') | list }}"
+  when:
+    - item.enable_samba | default(false)
+    - item.state | default('present') != 'absent'
+    - item.username not in samba_existing_users
+  shell: |
+    (echo "{{ item.password }}"; echo "{{ item.password }}") | smbpasswd -a -s {{ item.username }}
+  loop: "{{ user_management_users }}"
+  loop_control:
+    label: "{{ item.username }}"
+  no_log: true
+
+- name: User Management | Samba | Enable users
+  vars:
+    samba_existing_users: "{{ samba_users.stdout_lines | map('split', ':') | map('first') | list }}"
+  when:
+    - item.enable_samba | default(false)
+    - item.state | default('present') != 'absent'
+    - item.username not in samba_existing_users
+  command: smbpasswd -e {{ item.username }}
+  loop: "{{ user_management_users }}"
+  loop_control:
+    label: "{{ item.username }}"
+  no_log: true
