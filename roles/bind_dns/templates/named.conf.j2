@@ -1,0 +1,39 @@
+// Managed by Ansible (bind_dns role) - changes made here will be overwritten.
+{% macro value(v) -%}
+{% if v is boolean -%}
+{{ 'yes' if v else 'no' }}
+{%- elif v is string -%}
+{{ '"' ~ v ~ '"' if v.startswith('/') else v }}
+{%- elif v is iterable -%}
+{ {% for i in v %}{{ i }}; {% endfor %}}
+{%- else -%}
+{{ v }}
+{%- endif %}
+{%- endmacro %}
+{% macro statements(opts, indent) -%}
+{% for key, val in opts.items() %}
+{{ ' ' * indent }}{{ key | replace('_', '-') }} {{ value(val) }};
+{% endfor %}
+{%- endmacro %}
+
+{% for inc in bind_dns_includes %}
+include "{{ inc }}";
+{% endfor %}
+
+options {
+{{ statements(bind_dns_options, 4) -}}
+};
+{% for zone in bind_dns_all_zones.values() %}
+
+zone "{{ zone.name }}" IN {
+    type {{ zone.type }};
+{% if zone.type in ['master', 'primary'] %}
+    file "{{ bind_dns_zone_dir }}/{{ zone.name }}.zone";
+{% endif %}
+{% if zone.forwarders is defined %}
+    forwarders { {% for f in zone.forwarders %}{{ f }}; {% endfor %}};
+    forward {{ zone.forward | default('only') }};
+{% endif %}
+{{ statements(zone.options | default({}), 4) -}}
+};
+{% endfor %}

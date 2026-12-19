@@ -1,0 +1,5 @@
+- name: Nagios Agent | Windows | Update NSClient++ Config
+  ansible.windows.win_template:
+    src: nsclient.ini.j2
+    dest: "{{ nagios_agent_windows_install_dir }}\\nsclient.ini"
+  notify: Restart NSClient++

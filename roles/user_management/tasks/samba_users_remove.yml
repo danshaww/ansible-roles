@@ -1,0 +1,17 @@
+# Runs before unix_users so the Samba entry is removed while the unix account
+# still exists (pdbedit can fail to delete an entry whose unix user is gone).
+- name: User Management | Samba | Check existing users for removal
+  command: pdbedit -L
+  register: samba_users
+  changed_when: false
+
+- name: User Management | Samba | Remove users
+  vars:
+    samba_existing_users: "{{ samba_users.stdout_lines | map('split', ':') | map('first') | list }}"
+  when:
+    - item.username in samba_existing_users
+    - (item.state | default('present') == 'absent') or (item.enable_samba is defined and not item.enable_samba)
+  command: pdbedit -x {{ item.username | quote }}
+  loop: "{{ user_management_users }}"
+  loop_control:
+    label: "{{ item.username }}"

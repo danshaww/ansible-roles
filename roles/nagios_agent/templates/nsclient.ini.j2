@@ -1,0 +1,52 @@
+; {{ ansible_managed }}
+; NSClient++ configuration (nagios_agent role)
+
+[/modules]
+CheckSystem = enabled
+CheckDisk = enabled
+CheckNet = enabled
+CheckHelpers = enabled
+CheckExternalScripts = enabled
+NRPEServer = enabled
+{% if nagios_agent_windows_active_directory %}
+CheckActiveDirectory = enabled
+{% endif %}
+
+[/settings/default]
+allowed hosts = {{ nagios_agent_allowed_hosts | join(',') }}
+
+[/settings/NRPE/server]
+port = {{ nagios_firewall_port }}
+allowed hosts = {{ nagios_agent_allowed_hosts | join(',') }}
+use ssl = true
+insecure = {{ nagios_agent_windows_insecure | bool | lower }}
+verify mode = none
+expose version = false
+timeout = 60
+; Arguments are only numbers / names from the Nagios server. The comparison
+; operators live in the aliases below, so nasty characters stay blocked.
+allow arguments = true
+allow nasty characters = false
+
+[/settings/external scripts]
+allow arguments = false
+
+; Aliases called from Nagios as check_nrpe!<alias>!<args>. Named check_win_*
+; so they don't shadow the built-in check_cpu / check_service commands.
+[/settings/external scripts/alias]
+; check_win_cpu!<warn %>!<crit %>  (5 minute average)
+check_win_cpu = check_cpu "warn=load > $ARG1$" "crit=load > $ARG2$" time=5m
+; check_win_mem!<warn %>!<crit %>  (physical memory used)
+check_win_mem = check_memory type=physical "warn=used > $ARG1$%" "crit=used > $ARG2$%"
+; check_win_disk!<warn free>!<crit free>!<drive>  e.g. 20%!10%!C:
+check_win_disk = check_drivesize "drive=$ARG3$" "warn=free < $ARG1$" "crit=free < $ARG2$"
+; check_win_disks!<warn free>!<crit free>  (every fixed drive)
+check_win_disks = check_drivesize drive=* "filter=type = 'fixed'" "warn=free < $ARG1$" "crit=free < $ARG2$"
+; check_win_service!<service name>
+check_win_service = check_service "service=$ARG1$"
+; check_win_dns!<name>  (resolve against the local DNS server)
+check_win_dns = check_dns "host=$ARG1$" server=127.0.0.1
+{% if nagios_agent_windows_active_directory %}
+; check_win_ad_replication!<timeout ms>
+check_win_ad_replication = check_ad_replication "timeout=$ARG1$"
+{% endif %}
