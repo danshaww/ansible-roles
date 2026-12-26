@@ -1,0 +1,72 @@
+- name: Storage Server | Samba | Determine server role
+  ansible.builtin.set_fact:
+    storage_server_smb_domain_member: >-
+      {{ (_smb_global.get('security', '') | string | lower == 'ads')
+         or (_smb_global.get('server role', '') | string | lower == 'member server') }}
+  vars:
+    _smb_global: "{{ storage_server_smb.get('global_config') | default(storage_server_smb.get('global', {}), true) }}"
+
+- name: Storage Server | Samba | Install
+  become: true
+  ansible.builtin.apt:
+    name: samba
+
+- name: Storage Server | Samba | Install Winbind
+  become: true
+  ansible.builtin.apt:
+    name:
+      - winbind
+      - libnss-winbind
+      - libpam-winbind
+      - krb5-user
+  when: storage_server_smb_domain_member
+
+- name: Storage Server | Samba | Render Config
+  ansible.builtin.template:
+    src: smb.conf.j2
+    dest: /etc/samba/smb.conf
+    owner: root
+    group: users
+    mode: '0770'
+    validate: testparm -s %s
+  notify:
+    - Restart winbind
+    - Restart SMB
+  become: true
+
+- name: Storage Server | Samba | Configure UFW
+  community.general.ufw:
+    rule: allow
+    port: "445"
+  become: true
+  when: "'ufw' in ansible_facts.packages"
+
+- name: Storage Server | Samba | Enable Winbind
+  ansible.builtin.systemd:
+    name: winbind
+    enabled: true
+    state: started
+  become: true
+  when: storage_server_smb_domain_member
+
+- name: Storage Server | Samba | Flush handlers so SMB config is applied
+  ansible.builtin.meta: flush_handlers
+
+- name: Storage Server | Samba | Check domain join
+  ansible.builtin.command: net ads testjoin
+  register: storage_server_smb_testjoin
+  changed_when: false
+  failed_when: false
+  become: true
+  when: storage_server_smb_domain_member
+
+- name: Storage Server | Samba | Fail if Samba is not joined to the domain
+  ansible.builtin.fail:
+    msg: |
+      Samba is configured as a domain member but has no valid machine account:
+      {{ storage_server_smb_testjoin.stdout }}{{ storage_server_smb_testjoin.stderr }}
+      Join it once by hand with: sudo net ads join -U <domain admin>
+      With 'kerberos method = secrets and keytab' this also refreshes /etc/krb5.keytab, so SSSD keeps working.
+  when:
+    - storage_server_smb_domain_member
+    - storage_server_smb_testjoin.rc != 0

@@ -1,0 +1,19 @@
+; Managed by Ansible (bind_dns role) - changes made here will be overwritten.
+; content-hash: {{ bind_dns_zone_hash }}
+$ORIGIN {{ zone.name }}.
+$TTL {{ zone.ttl | default(bind_dns_ttl) }}
+@ IN SOA {{ zone.soa_primary | default(bind_dns_soa_primary) }} {{ zone.soa_contact | default(bind_dns_soa_contact or 'root.' ~ zone.name ~ '.') }} (
+    {{ bind_dns_zone_serial }} ; Serial
+    {{ zone.refresh | default(bind_dns_refresh) }} ; Refresh
+    {{ zone.retry | default(bind_dns_retry) }} ; Retry
+    {{ zone.expire | default(bind_dns_expire) }} ; Expire
+    {{ zone.negative_ttl | default(bind_dns_negative_ttl) }} ) ; Negative Cache TTL
+{% for rtype, entries in (zone.records | default({})).items() %}
+
+; {{ rtype }} records
+{% for name, values in entries.items() %}
+{% for val in ([values] if values is string else values) %}
+{{ '%-32s' | format(name) }} IN {{ '%-6s' | format(rtype) }} {{ val }}
+{% endfor %}
+{% endfor %}
+{% endfor %}

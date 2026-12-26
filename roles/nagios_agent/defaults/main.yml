@@ -1,0 +1,20 @@
+enable_nagios_config: true
+enable_config: true
+enable_install: true
+
+# Nagios servers allowed to query the agent (ldnmonprd1, mcrmonprd1).
+# Override in group_vars/play vars as needed.
+nagios_agent_allowed_hosts:
+  - 10.100.0.20
+  - 10.0.0.20
+
+# Windows (NSClient++)
+nagios_agent_windows_version: 0.27.0
+nagios_agent_windows_install_media: "https://github.com/mickem/nscp/releases/download/{{ nagios_agent_windows_version }}/NSCP-{{ nagios_agent_windows_version }}-x64.msi"
+nagios_agent_windows_installer_path: "C:\\Windows\\Temp\\NSCP-{{ nagios_agent_windows_version }}-x64.msi"
+nagios_agent_windows_install_dir: "C:\\Program Files\\NSClient++"
+# Only needed for legacy check_nrpe clients that can't do TLS 1.2 without ADH.
+nagios_agent_windows_insecure: false
+# Loads the (experimental) CheckActiveDirectory module for check_win_ad_replication.
+# Enable on domain controllers only.
+nagios_agent_windows_active_directory: false

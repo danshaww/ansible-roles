@@ -1,0 +1,94 @@
+argument_specs:
+  main:
+    short_description: Install Bind DNS and render named.conf and zone files from YAML.
+    description:
+      - Installs bind9 and renders C(named.conf) and a zone file per master zone from variables.
+      - Each zone file carries a content hash; the SOA serial is only bumped and the file only rewritten
+        when the zone content changes, and C(rndc reload) only runs when a file has changed.
+      - Dynamic updates are not supported; zone files are always overwritten from the definitions.
+    options:
+      bind_dns_install:
+        type: bool
+        default: true
+        description: Install bind9 and supporting config (AppArmor, UFW, justfile).
+      bind_dns_configure:
+        type: bool
+        default: true
+        description: Render named.conf and zone files.
+      bind_dns_conf_file:
+        type: path
+        default: /etc/bind/named.conf
+        description: Path of the rendered named.conf.
+      bind_dns_zone_dir:
+        type: path
+        default: /etc/bind/zones
+        description: Directory zone files are rendered into, as C(<zone>.zone).
+      bind_dns_conf_no_log:
+        type: bool
+        default: true
+        description: Hide the named.conf diff/output (it may contain keys).
+      bind_dns_includes:
+        type: list
+        elements: path
+        default: [/etc/bind/rndc.key]
+        description: Files included at the top of named.conf.
+      bind_dns_options:
+        type: dict
+        default: {}
+        description:
+          - Statements for the named.conf C(options {}) block, keyed by option name (C(_) is converted to C(-)).
+          - Booleans render as C(yes)/C(no), lists as C({ a; b; }), strings starting with C(/) are quoted
+            and anything else is written as-is.
+      bind_dns_zones:
+        type: dict
+        default: null
+        description:
+          - Zone definitions keyed by zone name. Each zone may set C(type) (default C(master)),
+            C(options) (extra zone statements, same rules as I(bind_dns_options)),
+            C(forwarders) and C(forward) (default C(only)) for forward zones,
+            C(ttl), C(refresh), C(retry), C(expire), C(negative_ttl), C(soa_primary), C(soa_contact)
+            (override the role-wide values), and C(records).
+          - >-
+            C(records) is a dict keyed by record type, each a dict of owner name to a value or list of values,
+            e.g. C({A: {host1: 10.0.0.1}, NS: {"@": [ns1.example.com.]}}). Records render in the order given.
+          - Additional definitions in the same shape can be supplied as any number of variables named
+            C(bind_dns_zones_*) (e.g. one per group_vars file); these are merged in, in variable name order,
+            and override this dict.
+      bind_dns_ttl:
+        type: int
+        default: 21600
+        description: Default zone C($TTL).
+      bind_dns_refresh:
+        type: int
+        default: 300
+        description: Default SOA refresh.
+      bind_dns_retry:
+        type: int
+        default: 86400
+        description: Default SOA retry.
+      bind_dns_expire:
+        type: int
+        default: 2419200
+        description: Default SOA expire.
+      bind_dns_negative_ttl:
+        type: int
+        default: 604800
+        description: Default SOA negative cache TTL.
+      bind_dns_soa_primary:
+        type: str
+        default: "{{ inventory_hostname }}."
+        description: Default SOA primary name server (fully qualified, trailing dot).
+      bind_dns_soa_contact:
+        type: str
+        default: null
+        description: Default SOA contact mailbox (fully qualified, trailing dot). When unset, C(root.<zone name>.) is used.
+      bind_dns_tests:
+        type: list
+        elements: dict
+        default: []
+        description: Names/addresses looked up from the controller with nslookup after a config change.
+        options:
+          address:
+            type: str
+            required: true
+            description: Name or address to look up.
