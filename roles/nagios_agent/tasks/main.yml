@@ -1,0 +1,23 @@
+- name: Nagios Agent | Installation
+  ansible.builtin.include_tasks: install.yml
+  when:
+    - enable_install
+    - ansible_facts.os_family != 'Windows'
+
+- name: Nagios Agent | Config Deployment
+  ansible.builtin.include_tasks: config.yml
+  when:
+    - enable_config
+    - ansible_facts.os_family != 'Windows'
+
+- name: Nagios Agent | Windows Installation
+  ansible.builtin.include_tasks: windows_install.yml
+  when:
+    - enable_install
+    - ansible_facts.os_family == 'Windows'
+
+- name: Nagios Agent | Windows Config Deployment
+  ansible.builtin.include_tasks: windows_config.yml
+  when:
+    - enable_config
+    - ansible_facts.os_family == 'Windows'

@@ -1,0 +1,13 @@
+- name: Bind DNS | Global Config | Render Bind Config File
+  ansible.builtin.template:
+    src: named.conf.j2
+    dest: "{{ bind_dns_conf_file }}"
+    owner: root
+    group: bind
+    mode: '0644'
+    validate: named-checkconf %s
+  no_log: "{{ bind_dns_conf_no_log }}"
+  notify:
+    - RNDC Reload
+    - Clear Cache
+    - Test Name Resolution

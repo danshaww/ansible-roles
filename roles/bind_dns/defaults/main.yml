@@ -1,0 +1,22 @@
+bind_dns_install: true
+bind_dns_configure: true
+
+bind_dns_conf_file: /etc/bind/named.conf
+bind_dns_zone_dir: /etc/bind/zones
+bind_dns_conf_no_log: true
+
+bind_dns_includes:
+  - /etc/bind/rndc.key
+bind_dns_options: {}
+
+bind_dns_zones: null
+
+bind_dns_ttl: 21600
+bind_dns_refresh: 300
+bind_dns_retry: 86400
+bind_dns_expire: 2419200
+bind_dns_negative_ttl: 604800
+bind_dns_soa_primary: "{{ inventory_hostname }}."
+bind_dns_soa_contact: null
+
+bind_dns_tests: []

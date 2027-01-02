@@ -1,0 +1,11 @@
+- name: Restart NRPE
+  ansible.builtin.service:
+    name: nrpe
+    state: restarted
+    enabled: true
+  become: true
+
+- name: Restart NSClient++
+  ansible.windows.win_service:
+    name: nscp
+    state: restarted

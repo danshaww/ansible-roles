@@ -1,0 +1,42 @@
+- name: Bind DNS | Zone Config | Create Zone Directory
+  ansible.builtin.file:
+    path: "{{ bind_dns_zone_dir }}"
+    state: directory
+    owner: root
+    group: bind
+    mode: '0775'
+
+# The content hash and serial of the zone file currently on the server are read back
+# so the serial is only bumped (and the file only rewritten) when the zone content changes.
+- name: Bind DNS | Zone Config | Read Existing Zone Files
+  ansible.builtin.slurp:
+    src: "{{ bind_dns_zone_dir }}/{{ item.name }}.zone"
+  loop: "{{ bind_dns_master_zones }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: bind_dns_existing_zones
+  failed_when: false
+
+- name: Bind DNS | Zone Config | Render Zone Files
+  ansible.builtin.template:
+    src: zone.j2
+    dest: "{{ bind_dns_zone_dir }}/{{ zone.name }}.zone"
+    owner: root
+    group: bind
+    mode: '0664'
+    validate: "named-checkzone {{ zone.name }} %s"
+  loop: "{{ bind_dns_existing_zones.results }}"
+  loop_control:
+    label: "{{ zone.name }}"
+  vars:
+    zone: "{{ item.item }}"
+    existing: "{{ item.content | default('') | b64decode }}"
+    existing_hash: "{{ existing | regex_findall('(?m)^; content-hash: (\\S+)$') | first | default('') }}"
+    existing_serial: "{{ existing | regex_findall('(?m)^\\s*(\\d+) ; Serial$') | first | default(0) | int }}"
+    content_hash: "{{ lookup('template', 'zone.j2', template_vars={'bind_dns_zone_hash': '', 'bind_dns_zone_serial': 0}) | hash('sha1') }}"
+    bind_dns_zone_hash: "{{ content_hash }}"
+    bind_dns_zone_serial: "{{ existing_serial if existing_hash == content_hash else [bind_dns_new_serial | int, existing_serial | int + 1] | max }}"
+  notify:
+    - RNDC Reload
+    - Clear Cache
+    - Test Name Resolution
